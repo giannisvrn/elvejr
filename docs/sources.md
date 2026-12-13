@@ -24,6 +24,7 @@ Notes:
 - Rate limit: there's no published number, but the API sends back a 429 after a few quick calls and asks you to wait 20 to 170 seconds. Ingest jobs have to back off when they get one, and should fetch whole months, not many small pages.
 - The household tariffs for Copenhagen are Radius's C-customer tariff codes. The exact code still needs picking (`DT_C_01` is the likely one).
 - Credit line: "Source: Energinet (www.energidataservice.dk)".
+- Known glitch: `CO2Emis` reports negative values (about -150 to -320 g/kWh) for DK1 from 01:00 to 01:55 UTC on 29 March 2026, the hour Denmark moved to summer time. The CO₂ job drops values outside 0 to 1500 g/kWh from the curated table and logs them, and fails only if they're more than 1% of a month. The raw files keep the original values.
 
 ### Licence problem with prices
 

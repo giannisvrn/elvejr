@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -41,10 +41,32 @@ def test_actual_and_forecast_share_a_timestamp() -> None:
     co2.validate(df, DEC)  # same ts and area, different kind: not a duplicate
 
 
-def test_validate_rejects_bad_values() -> None:
-    bad = [{**FORECAST[0], "CO2Emission": 5000.0}]
+def _rows(area: str, start: datetime, values: list[float]) -> list[dict[str, Any]]:
+    return [
+        {
+            "Minutes5UTC": (start + timedelta(minutes=5 * i)).strftime("%Y-%m-%dT%H:%M:%S"),
+            "PriceArea": area,
+            "CO2Emission": v,
+        }
+        for i, v in enumerate(values)
+    ]
+
+
+def test_drops_a_small_glitch() -> None:
+    # 12 negative values (one hour, like the 2026-03-29 DST glitch) among 1200 good ones.
+    good = _rows("DK2", datetime(2026, 12, 1, tzinfo=UTC), [150.0] * 1200)
+    glitch = _rows("DK1", datetime(2026, 12, 2, tzinfo=UTC), [-150.0] * 12)
+    df = co2.normalise(good + glitch, "CO2Emis")
+    out = co2.drop_out_of_range(df, DEC)
+    assert out.height == 1200
+    assert out["co2_g_kwh"].min() == 150.0
+
+
+def test_fails_when_many_values_are_bad() -> None:
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    rows = _rows("DK1", start, [150.0] * 10) + _rows("DK2", start, [5000.0] * 2)
     with pytest.raises(ValueError, match="sanity"):
-        co2.validate(co2.normalise(bad, "CO2EmisProg"), DEC)
+        co2.drop_out_of_range(co2.normalise(rows, "CO2Emis"), DEC)
 
 
 @respx.mock

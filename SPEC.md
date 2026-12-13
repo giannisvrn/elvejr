@@ -100,6 +100,7 @@ elvejr/
 - [ ] Ingest jobs for prices, CO₂, production, tariffs and weather, with retries, on scheduled workflows
   - [x] Prices: `ingest/prices.py` with tests, tried against the live API, and the `ingest-prices` workflow. It runs for real once the private HF repo and token exist
   - [x] CO₂: `ingest/co2.py` (measured and Energinet's forecast, DK1 and DK2) with tests and the hourly `ingest-co2` workflow, to the public dataset
+  - [x] CO₂ glitches: values outside 0 to 1500 g/kWh are dropped and logged, and the job fails only if they're over 1% of a month (see `docs/sources.md`)
   - [x] Shared month-by-month runner (`ingest/job.py`). It fetches 6 months per request, because Energinet's rate limit on GitHub runners can mean a 5-minute wait per request, and commits each batch, so a failed backfill keeps what it already fetched
   - [ ] Production and wind/solar forecasts
   - [ ] Tariffs
@@ -117,6 +118,8 @@ elvejr/
 ### Week 3: app and write-up
 - [ ] JSON exports for the app, plus the daily `status.json`
 - [ ] Next.js app: Today, Forecast, Explain, Pipeline
+  - [x] First pass for the Vercel preview: app shell, Today with live CO₂ and the cleanest hours (reads Energinet directly, hourly, until the JSON exports exist), Pipeline with live GitHub Actions status, Forecast and Explain marked as not built yet
+  - [ ] Vercel project `elvejr` with root directory `app`
 - [ ] Freshness check workflow that opens an issue when a source is stale
 - [ ] README with architecture, backtest results and known limits (humanizer)
 - [ ] CV bullets with real numbers

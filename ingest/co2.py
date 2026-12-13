@@ -35,6 +35,12 @@ AREAS = ["DK1", "DK2"]
 # g CO2/kWh. Danish values sit well under 500; above 1500 means broken data.
 CO2_MIN, CO2_MAX = 0.0, 1500.0
 
+# The source has known one-off glitches: on 2026-03-29, the switch to summer
+# time, DK1 reports about -150 to -320 g/kWh for an hour. Rows outside the
+# bounds are dropped from the curated table (the raw file keeps them), unless
+# there are so many that our parsing is more likely to be wrong than the data.
+MAX_BAD_SHARE = 0.01
+
 SCHEMA = pl.Schema(
     {
         "ts_utc": pl.Datetime("us", "UTC"),
@@ -65,6 +71,31 @@ def normalise(records: list[eds.Record], dataset: str) -> pl.DataFrame:
     return df.cast(SCHEMA)
 
 
+def drop_out_of_range(df: pl.DataFrame, month: Month) -> pl.DataFrame:
+    ok = pl.col("co2_g_kwh").is_between(CO2_MIN, CO2_MAX)
+    bad = df.filter(~ok)
+    if bad.is_empty():
+        return df
+    if bad.height > MAX_BAD_SHARE * df.height:
+        raise ValueError(
+            f"{month.label}: {bad.height} of {df.height} CO2 values outside sanity bounds"
+        )
+    spans = bad.group_by("price_area", "kind").agg(
+        pl.len(), pl.col("ts_utc").min().alias("first"), pl.col("co2_g_kwh").min().alias("min")
+    )
+    for r in spans.iter_rows(named=True):
+        log.warning(
+            "%s: dropped %d out-of-range %s %s values from %s (min %.0f g/kWh)",
+            month.label,
+            r["len"],
+            r["price_area"],
+            r["kind"],
+            r["first"],
+            r["min"],
+        )
+    return df.filter(ok)
+
+
 def validate(df: pl.DataFrame, month: Month) -> None:
     if df.is_empty():
         return
@@ -74,9 +105,6 @@ def validate(df: pl.DataFrame, month: Month) -> None:
     outside = df.filter((pl.col("ts_utc") < month.start) | (pl.col("ts_utc") >= month.end))
     if not outside.is_empty():
         raise ValueError(f"{month.label}: {outside.height} rows outside the month")
-    bad = df.filter(~pl.col("co2_g_kwh").is_between(CO2_MIN, CO2_MAX))
-    if not bad.is_empty():
-        raise ValueError(f"{month.label}: {bad.height} CO2 values outside sanity bounds")
 
 
 def run_batch(group: list[Month], out: Path, client: httpx.Client | None = None) -> list[Path]:
@@ -100,7 +128,7 @@ def run_batch(group: list[Month], out: Path, client: httpx.Client | None = None)
             frames.append(normalise(records, dataset))
         if not frames:
             continue
-        df = pl.concat(frames).sort("ts_utc", "price_area", "kind")
+        df = drop_out_of_range(pl.concat(frames).sort("ts_utc", "price_area", "kind"), month)
         validate(df, month)
         curated = out / "curated" / "co2" / f"month={month.label}" / "co2.parquet"
         storage.write_parquet(curated, df)
