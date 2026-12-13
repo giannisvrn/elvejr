@@ -5,6 +5,11 @@ on:
     # Hourly, after the ingest jobs (CO2 :10, production :20, weather :40).
     - cron: "50 * * * *"
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Full build (all models, freshness, status.json) instead of CO2 only"
+        type: boolean
+        default: true
 
 concurrency:
   group: build
@@ -29,32 +34,56 @@ jobs:
           python-version: "3.12"
       - run: uv sync --frozen
 
-      - name: Build and test the dbt models
+      # The site only needs CO2 every hour, so most runs build just the CO2
+      # models: that reads about a sixth of the files from Hugging Face. Once a
+      # day (when the committed status.json is over 20 hours old) everything is
+      # built and tested, freshness is checked and status.json is committed.
+      # The checkout is shallow, so the time comes from the file, not git log.
+      - name: Choose a CO2-only or a full build
+        id: mode
+        run: |
+          full=false
+          last=$(jq -r '.generated_at // empty' status/status.json 2>/dev/null || true)
+          if [ -z "$last" ] || [ $(( $(date +%s) - $(date -d "$last" +%s) )) -ge 72000 ]; then full=true; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then full="${{ inputs.full }}"; fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "full build: $full"
+
+      - name: Build and test the CO2 models
+        if: steps.mode.outputs.full != 'true'
         working-directory: dbt
         run: |
           mkdir -p ../data  # the DuckDB file goes here; the folder isn't in git
+          uv run dbt build --profiles-dir . --select +fct_co2_hourly
+
+      - name: Build and test all dbt models
+        if: steps.mode.outputs.full == 'true'
+        working-directory: dbt
+        run: |
+          mkdir -p ../data
           uv run dbt build --profiles-dir .
           cp target/run_results.json target/build_results.json
 
       - name: Check source freshness
         # A stale source is reported in status.json; it doesn't stop the export.
+        if: steps.mode.outputs.full == 'true'
         working-directory: dbt
         continue-on-error: true
         run: uv run dbt source freshness --profiles-dir .
 
       - name: Export JSON for the app to the public dataset
-        run: uv run python -m ingest.export --upload
+        run: |
+          if [ "${{ steps.mode.outputs.full }}" = "true" ]; then
+            uv run python -m ingest.export --upload
+          else
+            uv run python -m ingest.export --upload --co2-only
+          fi
 
-      - name: Commit status.json once a day
+      - name: Commit status.json
         # GitHub switches off scheduled workflows in a repo with no commits for
         # 60 days; this daily commit keeps them running and feeds the Pipeline page.
+        if: steps.mode.outputs.full == 'true'
         run: |
-          # The checkout is shallow, so read the time from the committed file.
-          last=$(jq -r '.generated_at // empty' status/status.json 2>/dev/null || true)
-          if [ -n "$last" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 72000 ] \
-             && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
-            echo "status.json was committed less than 20 hours ago"; exit 0
-          fi
           mkdir -p status
           cp data/exports/status.json status/status.json
           git config user.name "github-actions[bot]"

@@ -78,3 +78,15 @@ def test_status_summarises_dbt_results(tmp_path: Path) -> None:
         "failed": ["test.elvejr.c"],
         "freshness": {"public.co2": "warn"},
     }
+
+
+def test_co2_only_needs_only_the_co2_table(tmp_path: Path) -> None:
+    con = duckdb.connect(str(tmp_path / "db.duckdb"))
+    con.execute(
+        "create table fct_co2_hourly as select timestamptz '2026-12-13 22:00:00+00' as ts_utc, "
+        "'DK2' as price_area, 80.0 as co2_g_kwh, 'actual' as kind"
+    )
+    con.close()
+    files = export.export(tmp_path / "db.duckdb", tmp_path / "target", tmp_path, now=NOW,
+                          co2_only=True)  # fmt: skip
+    assert [f.name for f in files] == ["co2_dk2.json"]

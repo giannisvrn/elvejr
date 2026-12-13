@@ -120,7 +120,7 @@ elvejr/
 - [ ] Scheduled forecast job writing to the dataset repo
 
 ### Week 3: app and write-up
-- [x] Scheduled dbt build, hourly at :50 after the ingest jobs, with `dbt source freshness` (`build.yml`)
+- [x] Scheduled dbt build (`build.yml`, :50 past each hour): CO₂ models and export hourly; everything, `dbt source freshness` and `status.json` once a day. Keeps Hugging Face reads to about a sixth
 - [x] JSON exports for the app (`exports/co2_dk2.json`, `exports/status.json` in the public dataset; only public marts are exported, prices stay private), plus `status/status.json` committed daily. Today reads the export and falls back to Energinet if it's missing or over 3 hours old
 - [x] Squash the Hugging Face dataset history weekly (`squash.yml`, Sundays; skips repos under 50 commits): hourly jobs rewrite this month's files, and every old version is kept
 - [ ] Next.js app: Today, Forecast, Explain, Pipeline

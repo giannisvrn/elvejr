@@ -12,6 +12,7 @@ only ever counted in status.json, never exported.
 
     python -m ingest.export                 # writes data/exports, local only
     python -m ingest.export --upload        # and pushes exports/ to HF_PUBLIC_REPO
+    python -m ingest.export --co2-only      # just co2_dk2.json (the hourly build)
 """
 
 from __future__ import annotations
@@ -102,12 +103,16 @@ def status(con: duckdb.DuckDBPyConnection, now: datetime, target: Path) -> dict[
     }
 
 
-def export(db: Path, target: Path, out: Path, now: datetime | None = None) -> list[Path]:
+def export(
+    db: Path, target: Path, out: Path, now: datetime | None = None, *, co2_only: bool = False
+) -> list[Path]:
     now = now or datetime.now(UTC)
     con = duckdb.connect(str(db), read_only=True)
     try:
         con.execute("SET TimeZone = 'UTC'")
-        files = {"co2_dk2.json": co2_dk2(con, now), "status.json": status(con, now, target)}
+        files = {"co2_dk2.json": co2_dk2(con, now)}
+        if not co2_only:
+            files["status.json"] = status(con, now, target)
     finally:
         con.close()
     written = []
@@ -129,9 +134,14 @@ def main() -> None:
     p.add_argument("--target", type=Path, default=Path("dbt/target"))
     p.add_argument("--out", type=Path, default=Path("data"))
     p.add_argument("--upload", action="store_true")
+    p.add_argument(
+        "--co2-only",
+        action="store_true",
+        help="only co2_dk2.json, for the hourly build that builds only the CO2 models",
+    )
     args = p.parse_args()
 
-    files = export(args.db, args.target, args.out)
+    files = export(args.db, args.target, args.out, co2_only=args.co2_only)
     if not args.upload:
         return
     # Upload from a folder holding only the exports, never the rest of --out.
