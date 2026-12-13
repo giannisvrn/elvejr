@@ -9,6 +9,7 @@ const SCHEDULES: Record<string, string> = {
   "ingest-co2": "hourly",
   "ingest-tariffs": "daily",
   "ingest-production": "hourly",
+  "ingest-weather": "every 3 hours",
   ci: "on every push",
 };
 

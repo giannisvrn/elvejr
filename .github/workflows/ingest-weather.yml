@@ -1,0 +1,45 @@
+name: ingest-weather
+
+on:
+  schedule:
+    # Weather models run every 1 to 6 hours and DMI observes every 10 minutes.
+    # Every 3 hours is plenty for a price forecast that looks days ahead, and
+    # stays well inside Open-Meteo's free limits and DMI's fair use.
+    - cron: "40 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "First day, YYYY-MM-DD (blank = two days ago)"
+        required: false
+      end:
+        description: "Day after the last, YYYY-MM-DD (blank = in two days)"
+        required: false
+
+concurrency:
+  group: ingest-weather
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  weather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: Fetch weather forecasts and observations and push to the public dataset
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_PUBLIC_REPO: ${{ vars.HF_PUBLIC_REPO }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+        run: |
+          args=(--upload)
+          [ -n "$START" ] && args+=(--start "$START")
+          [ -n "$END" ] && args+=(--end "$END")
+          uv run python -m ingest.weather "${args[@]}"

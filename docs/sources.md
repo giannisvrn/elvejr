@@ -49,7 +49,14 @@ CC BY 4.0 ([licence](https://open-meteo.com/en/licence)). Credit line: "Weather 
 - The free API is for non-commercial use only: under 10,000 calls a day, 5,000 an hour and 600 a minute. A public portfolio project with no ads or subscriptions counts as non-commercial.
 - Some upstream models (ERA5, Copernicus) carry their own licences, which are listed on the licence page.
 
-Plan: DMI for observed weather, and Open-Meteo for forecasts and historical forecasts.
+- Previous runs: `https://previous-runs-api.open-meteo.com/v1/forecast`. Asking for `wind_speed_100m_previous_day3` gives, for each hour, what the forecast said three days earlier. That's what a day-3 price forecast would have had to work with, so the backtest uses it. The archive starts on 2024-03-12 and runs up to about 15 days ahead; it refuses later end dates.
+- A request for several points takes comma-separated latitudes and longitudes and returns a list.
+
+What the weather job (`ingest/weather.py`) stores:
+
+- `weather_forecast`: Open-Meteo previous runs at four points: Copenhagen (55.676, 12.568) for demand and sun, west Jutland (56.0, 8.2) for onshore wind, Horns Rev (55.53, 7.91) and Kriegers Flak (55.05, 12.95) for offshore wind. Variables `temperature_2m`, `wind_speed_100m` (m/s), `shortwave_radiation` and `cloud_cover`, each at lead 0 (the latest run) to 7 days. Long format: `ts_utc, point, variable, lead_days, value`.
+- `weather_obs`: DMI 10-minute observations at Copenhagen Airport (`06180`): `temp_dry`, `wind_speed`, `wind_dir`, `cloud_cover`, `humidity`, `pressure_at_sea`, `precip_past10min`. One request per parameter. DMI sometimes sends the same reading twice, so duplicates are dropped.
+- It runs every 3 hours, which keeps it far below both services' limits.
 
 ## Electricity tax and VAT
 
