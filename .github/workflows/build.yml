@@ -32,6 +32,7 @@ jobs:
       - name: Build and test the dbt models
         working-directory: dbt
         run: |
+          mkdir -p ../data  # the DuckDB file goes here; the folder isn't in git
           uv run dbt build --profiles-dir .
           cp target/run_results.json target/build_results.json
 
