@@ -7,6 +7,7 @@ export const metadata: Metadata = { title: "Pipeline" };
 const SCHEDULES: Record<string, string> = {
   "ingest-prices": "4 times a day, around the 13:00 price release",
   "ingest-co2": "hourly",
+  "ingest-tariffs": "daily",
   ci: "on every push",
 };
 

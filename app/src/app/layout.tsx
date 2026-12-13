@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Red_Hat_Display, Red_Hat_Text } from "next/font/google";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import Nav from "@/components/Nav";
 import { REPO } from "@/lib/github";
 import "./globals.css";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
   openGraph: { title: "Elvejr", description: "A weather forecast for Danish electricity.", type: "website" },
 };
 
-export const viewport: Viewport = { themeColor: "#0b1433" };
+export const viewport: Viewport = { themeColor: "#f0e5db" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -25,12 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="band">
           <div className="wrap">
             <Link href="/" className="brand" aria-label="Elvejr, home">
-              <i aria-hidden="true">
-                <b style={{ background: "var(--c1)" }} />
-                <b style={{ background: "var(--c2)" }} />
-                <b style={{ background: "var(--c3)" }} />
-                <b style={{ background: "var(--c4)" }} />
-              </i>
+              <Logo />
               Elvejr
             </Link>
             <Nav />

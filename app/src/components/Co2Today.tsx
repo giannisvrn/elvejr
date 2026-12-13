@@ -11,21 +11,6 @@ const APPLIANCES = {
 } as const;
 type ApplianceId = keyof typeof APPLIANCES;
 
-// Clean (blue) to dirty (red), the same four stops as the brand mark.
-const STOPS = [
-  [59, 79, 216],
-  [79, 193, 198],
-  [247, 228, 99],
-  [232, 69, 44],
-];
-function scale(t: number): string {
-  const x = Math.max(0, Math.min(1, t)) * 3;
-  const i = Math.min(2, Math.floor(x));
-  const f = x - i;
-  const [a, b] = [STOPS[i], STOPS[i + 1]];
-  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(",")})`;
-}
-
 function bestBlock(hours: Co2Hour[], from: number, n: number): number | null {
   let best: number | null = null;
   let bestAvg = Infinity;
@@ -129,10 +114,9 @@ export default function Co2Today({ data, renderedHour }: { data: Co2Day; rendere
           <h2>CO₂ intensity by hour, DK2 (Copenhagen)</h2>
           <Chart hours={hours} gMin={gMin} gMax={gMax} nowIdx={nowIdx} best={best} span={a.hours} sel={selected} onSelect={setSel} />
           <div className="legend">
-            <span>Clean</span>
-            <b />
-            <span>Dirty</span>
-            <span>Faded bars are measured, bright bars are Energinet&apos;s forecast.</span>
+            <span><i className="sw sw-measured" />Measured</span>
+            <span><i className="sw sw-forecast" />Energinet&apos;s forecast</span>
+            <span><i className="sw sw-best" />Cleanest {a.hours} hours</span>
             <span>Select a bar for details.</span>
           </div>
         </div>
@@ -177,11 +161,11 @@ function HourCard({ hours, i, today, gMin, gMax, onStep }: { hours: Co2Hour[]; i
   const h = hours[i];
   const day = h.key.slice(0, 10) === today ? "Today" : "Tomorrow";
   const avgToday = mean(hours.slice(0, 24));
-  const rows: [string, number | null][] = [
-    ["This hour", h.g],
-    ["Today's average", avgToday != null ? Math.round(avgToday) : null],
-    ["Cleanest hour", gMin],
-    ["Dirtiest hour", gMax],
+  const rows: [string, number | null, boolean][] = [
+    ["This hour", h.g, false],
+    ["Today's average", avgToday != null ? Math.round(avgToday) : null, false],
+    ["Cleanest hour", gMin, true],
+    ["Dirtiest hour", gMax, false],
   ];
   return (
     <div className="card bd">
@@ -192,10 +176,10 @@ function HourCard({ hours, i, today, gMin, gMax, onStep }: { hours: Co2Hour[]; i
       <p className="lbl" style={{ margin: "6px 0 14px" }}>
         {h.g == null ? "Not published yet" : h.measured ? "Measured by Energinet" : "Energinet's forecast"}
       </p>
-      {rows.map(([name, v]) => (
+      {rows.map(([name, v, best]) => (
         <div className="row" key={name}>
           <span>{name}</span>
-          <i style={{ width: `${v != null && gMax > 0 ? Math.max(2, (v / gMax) * 100) : 0}%`, background: v != null ? scale((v - gMin) / Math.max(1, gMax - gMin)) : "transparent" }} />
+          <i style={{ width: `${v != null && gMax > 0 ? Math.max(2, (v / gMax) * 100) : 0}%`, background: best ? "var(--accent)" : "var(--ink)", boxShadow: best ? "inset 0 0 0 1px var(--ink)" : undefined }} />
           <em>{v ?? "–"}</em>
         </div>
       ))}
@@ -244,7 +228,7 @@ function Chart({ hours, gMin, gMax, nowIdx, best, span, sel, onSelect }: {
             </g>
           ))}
           {best != null && (
-            <rect x={L + best * bw} y={T - 6} width={span * bw} height={ch + 6} rx={6} fill="rgba(255,255,255,.07)" stroke="var(--ink)" strokeDasharray="4 3" />
+            <rect x={L + best * bw} y={T - 6} width={span * bw} height={ch + 6} rx={6} fill="rgba(252,117,180,.12)" stroke="var(--ink)" strokeDasharray="4 3" />
           )}
           {hours.map((h, i) =>
             h.g == null ? null : (
@@ -256,15 +240,16 @@ function Chart({ hours, gMin, gMax, nowIdx, best, span, sel, onSelect }: {
                 width={Math.max(1, bw - Math.min(3, bw * 0.24))}
                 height={T + ch - y(h.g)}
                 rx={2}
-                fill={scale((h.g - gMin) / Math.max(1, gMax - gMin))}
-                opacity={h.measured ? 0.45 : 1}
-                stroke={i === sel ? "var(--ink)" : undefined}
-                strokeWidth={i === sel ? 2 : undefined}
+                fill={best != null && i >= best && i < best + span ? "var(--accent)" : "var(--ink)"}
+                opacity={h.measured && !(best != null && i >= best && i < best + span) ? 0.3 : 1}
                 onClick={() => onSelect(i)}
               >
                 <title>{`${hourLabel(h.key)}: ${h.g} g CO₂/kWh, ${h.measured ? "measured" : "forecast"}`}</title>
               </rect>
             ),
+          )}
+          {hours[sel]?.g != null && (
+            <rect x={L + sel * bw + Math.min(1.5, bw * 0.12)} y={T + ch + 3} width={Math.max(2, bw - Math.min(3, bw * 0.24))} height={4} rx={2} fill="var(--ink)" />
           )}
           {Array.from({ length: Math.ceil(n / labelStep) }, (_, k) => k * labelStep)
             // Leave room for the "Now" label.
