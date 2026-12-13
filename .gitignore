@@ -1,0 +1,30 @@
+# secrets
+.env
+.env.*
+*.pem
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# local data and runs
+data/
+mlruns/
+*.duckdb
+*.duckdb.wal
+
+# dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+
+# node / next
+node_modules/
+.next/
+.vercel/
+
+.DS_Store

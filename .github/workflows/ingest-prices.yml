@@ -1,0 +1,47 @@
+name: ingest-prices
+
+on:
+  schedule:
+    # Tomorrow's prices land around 13:00 Danish time (11:00 UTC in summer,
+    # 12:00 UTC in winter). Scheduled runs often start 10-30 minutes late.
+    - cron: "30 11 * * *"
+    - cron: "30 12 * * *"
+    - cron: "30 13 * * *"
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "First day, YYYY-MM-DD (blank = two days ago)"
+        required: false
+      end:
+        description: "Day after the last, YYYY-MM-DD (blank = in two days)"
+        required: false
+
+concurrency:
+  group: ingest-prices
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: Fetch prices and push to the private dataset
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_PRICES_REPO: ${{ vars.HF_PRICES_REPO }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+        run: |
+          args=(--upload)
+          [ -n "$START" ] && args+=(--start "$START")
+          [ -n "$END" ] && args+=(--end "$END")
+          uv run python -m ingest.prices "${args[@]}"

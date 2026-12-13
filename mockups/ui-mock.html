@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copenhagen electricity mock</title>
+<meta name="claude:search" content="A clickable mock-up of an app showing Copenhagen household electricity prices and CO2 intensity by hour for today and tomorrow, with the best time to run a dishwasher, laundry or car charge. Tabs show a 7-day price forecast with backtest accuracy, charts explaining price drivers like wind and imports, and a data pipeline status page showing it runs on free tiers. Dark navy dashboard with a blue-to-red price colour scale. All numbers are sample data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a household price tool with a data desk behind it
+   IDEA a weather chart for electricity: every hour is a cell coloured cold (cheap) to hot (expensive)
+   PICTURE the 48-hour price bar chart with the CO2 strip under it and the best block bracketed
+   COLOUR navy ground in both themes; scale blue #3b4fd8, teal #4fc1c6, yellow #f7e463, red #e8452c
+   TYPE Red Hat Display 800 + Red Hat Text
+   LAYOUT laptop: title + figures, then chart 2/3 beside hour breakdown 1/3; phone: stacked, chart first */
+:root{color-scheme:dark;--bg:#0b1433;--panel:#111c47;--line:#25336a;--ink:#eef1fb;--mute:#a7b1d8;--c1:#3b4fd8;--c2:#4fc1c6;--c3:#f7e463;--c4:#e8452c}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h2{font-size:20px;margin:0 0 10px;font-weight:700}
+p{margin:0}
+a{color:var(--c2)}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-block:14px;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.brand{font:800 19px "Red Hat Display",sans-serif;display:flex;gap:10px;align-items:center}
+.brand i{display:inline-flex;gap:2px}
+.brand i b{width:6px;height:18px;border-radius:2px}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav a{color:var(--mute);text-decoration:none;padding:10px 14px;border-radius:8px;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+nav a:hover{color:var(--ink);background:var(--panel)}
+nav a[aria-current=page]{color:var(--ink);background:var(--panel);box-shadow:inset 0 -2px 0 var(--c3)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--c3);outline-offset:2px}
+section[hidden]{display:none}
+.sub{color:var(--mute);font-size:17px;max-width:70ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:10px;margin:20px 0}
+.fg{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.fg span{display:block;color:var(--mute);font-size:14px}
+.fg .big{font-size:clamp(22px,2.6vw,30px);font-weight:800;white-space:nowrap}
+.fg small{color:var(--mute);font-size:13px}
+.ctrl{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:14px}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{font:inherit;font-weight:600;color:var(--mute);background:none;border:0;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:hover:not([aria-pressed=true]){color:var(--ink)}
+.lbl{color:var(--mute);font-size:14px}
+.split{display:grid;gap:16px}
+@media(min-width:900px){.split{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig.sm{min-height:210px}
+svg text{fill:var(--mute);font:13px "Red Hat Text",sans-serif;paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+svg .bar{cursor:pointer}
+.legend{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin-top:8px;flex-wrap:wrap}
+.legend b{height:8px;width:140px;border-radius:4px;background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3),var(--c4))}
+.bd h2{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.bd .big{font-size:40px;font-weight:800;line-height:1}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px;padding:5px 0}
+.row i{display:block;height:10px;border-radius:5px;background:var(--c2)}
+.row em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.step{display:flex;gap:8px;margin-top:14px}
+.step button{flex:1;font:inherit;font-weight:600;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;min-height:44px;cursor:pointer}
+.step button:hover{border-color:var(--mute)}
+.note{color:var(--mute);font-size:13px;margin-top:10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.best{color:var(--c3);font-weight:600}
+.ok{color:var(--c2)}.warn{color:var(--c3)}
+.grid3{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.meter{height:14px;background:var(--bg);border-radius:7px;overflow:hidden;margin:10px 0 6px}
+.meter i{display:block;height:100%;background:var(--c2)}
+footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.row{grid-template-columns:7em minmax(0,1fr) 4.2em}}
+@media(prefers-reduced-motion:no-preference){.bar{transition:opacity .2s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="brand"><i aria-hidden="true"><b style="background:var(--c1)"></b><b style="background:var(--c2)"></b><b style="background:var(--c3)"></b><b style="background:var(--c4)"></b></i>Copenhagen electricity</div>
+  <nav aria-label="Pages"><a href="#today">Today</a><a href="#forecast">Forecast</a><a href="#explain">Explain</a><a href="#pipeline">Pipeline</a></nav>
+</div></header>
+
+<main>
+<section id="today" class="band"><div class="wrap">
+  <h1 id="tTitle">Best time</h1>
+  <p class="sub" id="tSub"></p>
+  <div class="figs" id="tFigs"></div>
+  <div class="ctrl">
+    <div class="seg" id="apps" role="group" aria-label="Appliance"></div>
+    <div class="seg" id="mode" role="group" aria-label="Optimise for">
+      <button data-m="price" aria-pressed="true">Cheapest</button><button data-m="co2" aria-pressed="false">Cleanest</button>
+    </div>
+  </div>
+  <div class="split">
+    <div class="card">
+      <h2>Full household price, kr/kWh, DK2 · Radius</h2>
+      <div class="fig"><svg id="pc" role="img" aria-label="Hourly household electricity price and CO2 intensity for today and tomorrow"></svg></div>
+      <div class="legend"><span>Cheap</span><b></b><span>Expensive</span><span>· Bottom strip: CO₂ g/kWh, same scale from clean to dirty · Tap a bar for its breakdown</span></div>
+    </div>
+    <div class="card bd" id="bd"></div>
+  </div>
+  <p class="note">Sample data. Price = spot + Radius grid tariff + Energinet tariffs + elafgift, plus 25% VAT. Prices from Energi Data Service (Energinet).</p>
+</div></section>
+
+<section id="forecast" class="band" hidden><div class="wrap">
+  <h1 id="fTitle">Forecast</h1>
+  <p class="sub">Tomorrow's prices are already published, so the forecast starts at day 2. Spot price only, in kr/kWh before tariffs and tax. The band covers 80% of outcomes in the backtest.</p>
+  <div class="figs" id="fFigs"></div>
+  <div class="split">
+    <div class="card">
+      <h2>Spot price forecast, days 2 to 7</h2>
+      <div class="fig"><svg id="fc" role="img" aria-label="Hourly spot price forecast with uncertainty band and baseline"></svg></div>
+    </div>
+    <div class="card">
+      <h2>Backtest, Dec 2024 to Nov 2026</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Horizon</th><th class="n">Model</th><th class="n">Last week</th><th class="n">4-wk mean</th></tr></thead>
+        <tbody id="bt"></tbody>
+      </table></div>
+      <p class="note">MAE in kr/kWh, rolling origin, 730 forecast days. Lower is better.</p>
+      <h2 style="margin-top:18px">Did it find the cheapest 3 hours?</h2>
+      <div id="hit"></div>
+    </div>
+  </div>
+  <p class="note">Sample numbers. Weather forecasts from Open-Meteo (CC BY 4.0), wind and solar forecasts from Energinet.</p>
+</div></section>
+
+<section id="explain" class="band" hidden><div class="wrap">
+  <h1>Wind set the price this week</h1>
+  <p class="sub">Hourly spot price in DK2 over the last 7 days (yellow line, right scale) against what drove it (shaded, left scale).</p>
+  <div class="grid3" style="margin-top:20px">
+    <div class="card"><h2>More wind, cheaper power</h2><div class="fig sm"><svg id="e1"></svg></div></div>
+    <div class="card"><h2>Imports fill in when the wind drops</h2><div class="fig sm"><svg id="e2"></svg></div></div>
+    <div class="card"><h2>Evening demand lifts the peak</h2><div class="fig sm"><svg id="e3"></svg></div></div>
+  </div>
+  <p class="note">Sample data. Production, exchange and consumption from Energi Data Service (Energinet).</p>
+</div></section>
+
+<section id="pipeline" class="band" hidden><div class="wrap">
+  <h1>All sources fresh, last run 14 minutes ago</h1>
+  <p class="sub">Every source has a freshness limit. An alarm goes off if data is older than that or a job fails.</p>
+  <div class="split" style="margin-top:20px">
+    <div class="card">
+      <h2>Sources</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Source</th><th>Dataset</th><th class="n">Latest data</th><th class="n">Limit</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Energinet</td><td>DayAheadPrices</td><td class="n">tomorrow 23:45</td><td class="n">36 h</td><td class="ok">Fresh</td></tr>
+          <tr><td>Energinet</td><td>CO2Emis</td><td class="n">14 min ago</td><td class="n">2 h</td><td class="ok">Fresh</td></tr>
+          <tr><td>Energinet</td><td>ProductionConsumption</td><td class="n">1 h ago</td><td class="n">3 h</td><td class="ok">Fresh</td></tr>
+          <tr><td>Energinet</td><td>DatahubPricelist</td><td class="n">2 days ago</td><td class="n">35 d</td><td class="ok">Fresh</td></tr>
+          <tr><td>DMI</td><td>metObs</td><td class="n">22 min ago</td><td class="n">3 h</td><td class="ok">Fresh</td></tr>
+          <tr><td>Open-Meteo</td><td>Forecast</td><td class="n">3 h ago</td><td class="n">12 h</td><td class="ok">Fresh</td></tr>
+        </tbody>
+      </table></div>
+      <h2 style="margin-top:20px">Jobs, last 7 days</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Job</th><th>Schedule</th><th class="n">Runs</th><th class="n">Failed</th><th class="n">Avg time</th></tr></thead>
+        <tbody>
+          <tr><td>ingest_prices</td><td>daily 13:15</td><td class="n">7</td><td class="n">0</td><td class="n">4 s</td></tr>
+          <tr><td>ingest_co2</td><td>every 15 min</td><td class="n">672</td><td class="n">2</td><td class="n">2 s</td></tr>
+          <tr><td>ingest_production</td><td>hourly</td><td class="n">168</td><td class="n">0</td><td class="n">3 s</td></tr>
+          <tr><td>ingest_weather</td><td>hourly</td><td class="n">168</td><td class="n">1</td><td class="n">5 s</td></tr>
+          <tr><td>freshness_check</td><td>daily 07:00</td><td class="n">7</td><td class="n">0</td><td class="n">6 s</td></tr>
+          <tr><td>dbt_build</td><td>4 times a day</td><td class="n">28</td><td class="n">0</td><td class="n">48 s</td></tr>
+          <tr><td>forecast</td><td>daily 14:00</td><td class="n">7</td><td class="n">0</td><td class="n">71 s</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">The 3 failures were API timeouts. All succeeded on retry. Scheduled runs can start up to 30 minutes late.</p>
+    </div>
+    <div class="card">
+      <h2>Running cost</h2>
+      <div class="big" style="font-size:40px;font-weight:800">$0</div>
+      <p class="lbl">Free tiers only, no payment card on file</p>
+      <div style="margin-top:14px" id="cost"></div>
+    </div>
+  </div>
+  <p class="note">Sample data.</p>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">Mock-up with sample numbers. Data credits: Energi Data Service by Energinet, DMI open data, Open-Meteo (CC BY 4.0).</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+let seed=11;
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const STOPS=[[59,79,216],[79,193,198],[247,228,99],[232,69,44]];
+const col=t=>{t=Math.max(0,Math.min(1,t))*3;const i=Math.min(2,Math.floor(t)),f=t-i,a=STOPS[i],b=STOPS[i+1];return 'rgb('+a.map((v,k)=>Math.round(v+(b[k]-v)*f)).join(',')+')'};
+const now=new Date();
+const NH=now.getHours();
+const dayOff=o=>{const d=new Date(now);d.setDate(d.getDate()+o);return d};
+const wdLong=d=>d.toLocaleDateString('en-GB',{weekday:'long'});
+const wdShort=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric'});
+const hh=h=>String(h%24).padStart(2,'0')+':00';
+const kr=v=>v.toFixed(2)+' kr';
+const radius=h=>h<6?0.15:h<17?0.45:h<21?1.35:0.45;
+const EN=0.14,TAX=0.008;
+const shape=h=>0.5+0.25*Math.exp(-((h-8)**2)/4)+0.55*Math.exp(-((h-18.5)**2)/5)-0.2*Math.exp(-((h-3)**2)/6);
+
+/* today + tomorrow */
+const H=[];
+for(let i=0;i<48;i++){
+  const h=i%24,d=i<24?0:1;
+  const spot=Math.max(0.04,shape(h)*(d?0.55:0.95)+(rnd()-.5)*0.12+(d?0:0.12));
+  const co2=Math.round((d?70:140)+90*Math.exp(-((h-18)**2)/8)+(rnd()-.5)*30);
+  const r=radius(h),vat=(spot+r+EN+TAX)*0.25;
+  H.push({i,h,d,spot,r,vat,total:spot+r+EN+TAX+vat,co2});
+}
+const tMin=Math.min(...H.map(x=>x.total)),tMax=Math.max(...H.map(x=>x.total));
+const cMin=Math.min(...H.map(x=>x.co2)),cMax=Math.max(...H.map(x=>x.co2));
+const APPS={dish:{name:'dishwasher',label:'Dishwasher',n:3,kwh:1.2},wash:{name:'laundry',label:'Laundry',n:2,kwh:1.8},ev:{name:'car charge',label:'Car, 20 kWh',n:5,kwh:20}};
+const st={app:'dish',mode:'price',sel:NH,best:NH};
+const when=i=>(i<24?'today ':'tomorrow ')+hh(i);
+const avg=(s,n,k)=>{let t=0;for(let j=s;j<s+n;j++)t+=H[j][k];return t/n};
+const cost=(s,n,kwh)=>{let t=0;for(let j=s;j<s+n;j++)t+=H[j].total*kwh/n;return t};
+const findBest=(n,k)=>{let b=NH,bv=1e9;for(let s=NH;s<=48-n;s++){const v=avg(s,n,k);if(v<bv){bv=v;b=s}}return b};
+
+$('#apps').innerHTML=Object.entries(APPS).map(([k,a])=>`<button data-a="${k}" aria-pressed="${k===st.app}">${a.label}</button>`).join('');
+
+const pc=$('#pc');
+const drawPrice=()=>{
+  const W=pc.clientWidth,Ht=pc.clientHeight;if(!W)return;
+  const L=40,R=6,T=22,B=58,ch=Ht-T-B,bw=(W-L-R)/48,ymax=Math.ceil(tMax);
+  const y=v=>T+ch-v/ymax*ch,a=APPS[st.app];
+  let s='';
+  for(let v=0;v<=ymax;v++)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  const bx=L+st.best*bw;
+  s+=`<rect x="${bx}" y="${T-4}" width="${a.n*bw}" height="${ch+30}" rx="6" fill="rgba(255,255,255,.07)" stroke="var(--ink)" stroke-dasharray="4 3"/>`;
+  s+=H.map(p=>{const x=L+p.i*bw+Math.min(1.5,bw*.12),w=Math.max(1,bw-Math.min(3,bw*.24));return `<rect class="bar" data-i="${p.i}" x="${x}" y="${y(p.total)}" width="${w}" height="${T+ch-y(p.total)}" rx="2" fill="${col((p.total-tMin)/(tMax-tMin))}" opacity="${p.i<NH?.35:1}" ${p.i===st.sel?'stroke="var(--ink)" stroke-width="2"':''}><title>${when(p.i)}: ${kr(p.total)}/kWh, ${p.co2} g CO₂</title></rect>`}).join('');
+  s+=H.map(p=>`<rect x="${L+p.i*bw}" y="${T+ch+10}" width="${bw+.5}" height="14" fill="${col((p.co2-cMin)/(cMax-cMin))}" opacity="${p.i<NH?.35:1}"/>`).join('');
+  s+=`<text x="${L-8}" y="${T+ch+22}" text-anchor="end">CO₂</text>`;
+  const step=W<520?6:3;
+  for(let i=0;i<48;i+=step)s+=`<text x="${L+i*bw+bw/2}" y="${Ht-14}" text-anchor="middle">${hh(i)}</text>`;
+  const nx=L+NH*bw+bw/2;
+  s+=`<line x1="${nx}" x2="${nx}" y1="${T-6}" y2="${T+ch}" stroke="var(--ink)" stroke-width="1.5"/><text x="${nx+4}" y="${T-8}">Now</text>`;
+  const dx=L+24*bw;
+  s+=`<line x1="${dx}" x2="${dx}" y1="${T-16}" y2="${T+ch+26}" stroke="var(--mute)"/><text x="${dx+4}" y="${T-8}" ${nx>dx-60&&nx<dx+80?'dy="-0"':''}>${NH>=20?'':'Tomorrow'}</text>`;
+  s+=`<text x="${Math.min(bx+4,W-60)}" y="${T+ch+44}" fill="var(--ink)" style="fill:var(--ink)">Best</text>`;
+  pc.innerHTML=s;
+};
+const roP=new ResizeObserver(drawPrice);roP.observe(pc);
+pc.addEventListener('click',e=>{const i=e.target.dataset&&e.target.dataset.i;if(i!==undefined){st.sel=+i;renderBd();drawPrice()}});
+
+const renderBd=()=>{
+  const p=H[st.sel],parts=[['Spot price',p.spot],['Radius tariff',p.r],['Energinet tariffs',EN],['Elafgift',TAX],['VAT 25%',p.vat]];
+  $('#bd').innerHTML=`<h2><span>${when(p.i).replace(/^./,c=>c.toUpperCase())}–${hh(p.i+1)}</span></h2>
+  <div class="big">${p.total.toFixed(2)} <span style="font-size:18px">kr/kWh</span></div>
+  <p class="lbl" style="margin:6px 0 14px">${p.co2} g CO₂ per kWh · ${p.r>1?'Radius peak hours, 17 to 21':p.r<0.2?'Radius low-load hours':'Radius normal hours'}</p>
+  ${parts.map(([n,v])=>`<div class="row"><span>${n}</span><i style="width:${Math.max(1,v/p.total*100)}%"></i><em>${v.toFixed(2)}</em></div>`).join('')}
+  <div class="step"><button id="prev" aria-label="Previous hour">← Hour</button><button id="next" aria-label="Next hour">Hour →</button></div>
+  <p class="note">Tariffs are winter rates for a Radius household. Sample values.</p>`;
+  $('#prev').onclick=()=>{st.sel=Math.max(0,st.sel-1);renderBd();drawPrice()};
+  $('#next').onclick=()=>{st.sel=Math.min(47,st.sel+1);renderBd();drawPrice()};
+};
+
+const renderToday=()=>{
+  const a=APPS[st.app],k=st.mode==='price'?'total':'co2';
+  st.best=findBest(a.n,k);
+  const cb=cost(st.best,a.n,a.kwh),cn=cost(NH,a.n,a.kwh),gb=avg(st.best,a.n,'co2'),gn=avg(NH,a.n,'co2');
+  $('#tTitle').textContent=`Best time for the ${a.name}: ${when(st.best)} to ${hh(st.best+a.n)}`;
+  $('#tSub').textContent=st.best===NH?`Now is the best time. It costs ${kr(cb)}.`:`It costs ${kr(cb)} instead of ${kr(cn)} if you start now, with ${Math.round((1-gb/gn)*100)}% less CO₂ per kWh. Based on ${a.kwh} kWh over ${a.n} hours.`;
+  const td=H.slice(0,24).map(x=>x.total),tm=H.slice(24).map(x=>x.total);
+  const f=[['Price now',kr(H[NH].total),'per kWh, all in'],['CO₂ now',H[NH].co2+' g','per kWh'],['Today',Math.min(...td).toFixed(2)+'–'+Math.max(...td).toFixed(2),'kr/kWh range'],['Tomorrow',kr(tm.reduce((s,v)=>s+v,0)/24),'average, '+Math.round((1-tm.reduce((s,v)=>s+v,0)/td.reduce((s,v)=>s+v,0))*100)+'% cheaper (windy)']];
+  $('#tFigs').innerHTML=f.map(([l,v,s])=>`<div class="fg"><span>${l}</span><div class="big">${v}</div><small>${s}</small></div>`).join('');
+  document.querySelectorAll('#apps button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===st.app));
+  document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===st.mode));
+  drawPrice();
+};
+$('#apps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.app=b.dataset.a;renderToday()}});
+$('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.mode=b.dataset.m;renderToday()}});
+
+/* forecast days 2..7 */
+const LV=[0.9,0.72,0.55,0.8,1.0,0.95],F=[];
+for(let d=0;d<6;d++)for(let h=0;h<24;h++){const m=Math.max(0.05,shape(h)*LV[d]+(rnd()-.5)*0.06),w=0.1+0.035*d;F.push({d,h,m,lo:Math.max(0,m-w),hi:m+w*1.3,base:Math.max(0.05,shape(h)*0.95+(rnd()-.5)*0.25)})}
+const dAvg=LV.map((_,d)=>F.filter(x=>x.d===d).reduce((s,x)=>s+x.m,0)/24);
+const cd=dAvg.indexOf(Math.min(...dAvg));
+$('#fTitle').textContent=`Cheapest day ahead: ${wdLong(dayOff(cd+2))}, around ${dAvg[cd].toFixed(2)} kr/kWh spot`;
+const BT=[[0.18,0.34,0.30,71],[0.21,0.34,0.30,66],[0.24,0.35,0.31,61],[0.26,0.35,0.31,58],[0.28,0.35,0.31,55],[0.29,0.36,0.31,53]];
+$('#fFigs').innerHTML=[['Day 2 error',BT[0][0].toFixed(2)+' kr','MAE, model'],['Baseline error','0.30 kr','4-week mean, day 2'],['Improvement','40%','day 2, falls to 6% by day 7'],['Cheapest 3 h found','71%','of days, day 2']].map(([l,v,s])=>`<div class="fg"><span>${l}</span><div class="big">${v}</div><small>${s}</small></div>`).join('');
+$('#bt').innerHTML=BT.map((r,i)=>`<tr><td>Day ${i+2}</td><td class="n best">${r[0].toFixed(2)}</td><td class="n">${r[1].toFixed(2)}</td><td class="n">${r[2].toFixed(2)}</td></tr>`).join('');
+$('#hit').innerHTML=BT.map((r,i)=>`<div class="row"><span>Day ${i+2}</span><i style="width:${r[3]}%;background:var(--c3)"></i><em>${r[3]}%</em></div>`).join('')+'<p class="note">Baselines: 41% (last week), 44% (4-week mean).</p>';
+
+const fc=$('#fc');
+const drawFc=()=>{
+  const W=fc.clientWidth,Ht=fc.clientHeight;if(!W)return;
+  const L=40,R=W<520?8:110,T=14,B=34,ch=Ht-T-B,n=F.length,ymax=Math.ceil(Math.max(...F.map(x=>Math.max(x.hi,x.base)))*4)/4;
+  const x=i=>L+i/(n-1)*(W-L-R),y=v=>T+ch-v/ymax*ch;
+  let s='';
+  for(let v=0;v<=ymax+1e-9;v+=0.5)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v.toFixed(1)}</text>`;
+  for(let d=0;d<6;d++){const x0=x(d*24);s+=(d?`<line x1="${x0}" x2="${x0}" y1="${T}" y2="${T+ch}" stroke="var(--line)"/>`:'')+`<text x="${x(d*24+12)}" y="${Ht-10}" text-anchor="middle">${W<520?wdLong(dayOff(d+2)).slice(0,3):wdShort(dayOff(d+2))}</text>`}
+  s+=`<path d="M${F.map((p,i)=>x(i)+','+y(p.hi)).join('L')}L${F.map((p,i)=>x(i)+','+y(p.lo)).reverse().join('L')}Z" fill="var(--c2)" opacity=".25"/>`;
+  s+=`<path d="M${F.map((p,i)=>x(i)+','+y(p.base)).join('L')}" fill="none" stroke="var(--mute)" stroke-dasharray="3 3" stroke-width="1.2"/>`;
+  s+=`<path d="M${F.map((p,i)=>x(i)+','+y(p.m)).join('L')}" fill="none" stroke="var(--c3)" stroke-width="2"/>`;
+  if(W>=520){const l=F[n-1];s+=`<text x="${x(n-1)+6}" y="${y(l.m)+4}" style="fill:var(--c3)">Forecast</text><text x="${x(n-1)+6}" y="${y(l.base)+16}">Last week</text><text x="${x(n-1)+6}" y="${y(l.hi)-6}" style="fill:var(--c2)">80% band</text>`}
+  fc.innerHTML=s;
+};
+const roF=new ResizeObserver(drawFc);roF.observe(fc);
+
+/* explain: last 7 days */
+const E=[];
+for(let i=0;i<168;i++){const h=i%24,wind=Math.max(0.2,2.6+1.9*Math.sin(i/19)+(rnd()-.5)*0.6),dem=3.3+0.9*shape(h)-0.4+(rnd()-.5)*0.2,imp=Math.max(-1.5,dem-wind-0.9+(rnd()-.5)*0.3);E.push({wind,dem,imp,price:Math.max(0.03,0.25+0.32*(dem-wind)+0.25*shape(h)+(rnd()-.5)*0.08)})}
+const mini=(svg,key,unit,color)=>{
+  const draw=()=>{
+    const W=svg.clientWidth,Ht=svg.clientHeight;if(!W)return;
+    const L=34,R=34,T=18,B=24,ch=Ht-T-B,n=E.length;
+    const dv=E.map(e=>e[key]),lo=Math.min(0,...dv),hi=Math.max(...dv),pm=Math.max(...E.map(e=>e.price));
+    const x=i=>L+i/(n-1)*(W-L-R),y=v=>T+ch-(v-lo)/(hi-lo)*ch,yp=v=>T+ch-v/pm*ch;
+    let s=`<text x="${L}" y="12">${unit}</text><text x="${W-R}" y="12" text-anchor="end" style="fill:var(--c3)">kr/kWh</text>`;
+    s+=`<text x="${L-6}" y="${y(hi)+4}" text-anchor="end">${hi.toFixed(1)}</text><text x="${L-6}" y="${y(lo)+4}" text-anchor="end">${lo.toFixed(0)}</text><text x="${W-R+6}" y="${yp(pm)+4}">${pm.toFixed(1)}</text><text x="${W-R+6}" y="${yp(0)+4}">0</text>`;
+    s+=`<path d="M${x(0)},${y(Math.max(lo,0))}L${dv.map((v,i)=>x(i)+','+y(v)).join('L')}L${x(n-1)},${y(Math.max(lo,0))}Z" fill="${color}" opacity=".45"/>`;
+    s+=`<path d="M${E.map((e,i)=>x(i)+','+yp(e.price)).join('L')}" fill="none" stroke="var(--c3)" stroke-width="1.4"/>`;
+    for(let d=0;d<7;d+=W<400?2:1)s+=`<text x="${x(d*24+12)}" y="${Ht-6}" text-anchor="middle">${dayOff(d-7).toLocaleDateString('en-GB',{weekday:'short'}).slice(0,2)}</text>`;
+    svg.innerHTML=s;
+  };
+  const ro=new ResizeObserver(draw);ro.observe(svg);
+};
+mini($('#e1'),'wind','Wind, GW','var(--c1)');
+mini($('#e2'),'imp','Net import, GW','var(--c2)');
+mini($('#e3'),'dem','Demand, GW','var(--c4)');
+
+$('#cost').innerHTML=[['GitHub Actions','1,050 runs this month','Free for public repos'],['Hugging Face dataset','0.4 GB','Raw JSON and Parquet'],['Vercel','2.1 GB of 100 GB','Bandwidth this month']].map(([n,v,s])=>`<div class="fg" style="margin-top:10px"><span>${n}</span><div style="font-weight:600">${v}</div><small>${s}</small></div>`).join('');
+
+/* routing */
+const route=()=>{const id=['today','forecast','explain','pipeline'].includes(location.hash.slice(1))?location.hash.slice(1):'today';document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==id);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+id)||a.hash==='#'+id&&a.setAttribute('aria-current','page'));document.querySelectorAll('nav a[aria-current]').forEach(a=>a.setAttribute('aria-current','page'))};
+addEventListener('hashchange',route);
+route();renderBd();renderToday();
+}
+</script>
+</body>
+</html>
