@@ -11,7 +11,7 @@ import polars as pl
 import pytest
 import respx
 
-from ingest import eds, prices
+from ingest import eds, job, prices
 
 DAP: list[dict[str, Any]] = [
     {
@@ -48,26 +48,26 @@ SPOT: list[dict[str, Any]] = [
 
 
 def test_months_split_on_calendar_and_cutover() -> None:
-    ms = list(prices.months(date(2025, 9, 20), date(2025, 10, 2)))
+    ms = list(job.months(date(2025, 9, 20), date(2025, 10, 2)))
     assert [m.label for m in ms] == ["2025-09", "2025-10"]
     sep, oct_ = ms
-    assert sep.segments() == [
+    assert prices.segments(sep.start, sep.end) == [
         ("Elspotprices", sep.start, prices.CUTOVER),
         ("DayAheadPrices", prices.CUTOVER, sep.end),
     ]
-    assert oct_.segments() == [("DayAheadPrices", oct_.start, oct_.end)]
+    assert prices.segments(oct_.start, oct_.end) == [("DayAheadPrices", oct_.start, oct_.end)]
     assert datetime(2025, 9, 30, 22, tzinfo=UTC) == prices.CUTOVER
 
 
 def test_months_cross_year() -> None:
-    assert [m.label for m in prices.months(date(2025, 12, 31), date(2026, 1, 2))] == [
+    assert [m.label for m in job.months(date(2025, 12, 31), date(2026, 1, 2))] == [
         "2025-12",
         "2026-01",
     ]
 
 
 def test_months_end_is_exclusive() -> None:
-    assert [m.label for m in prices.months(date(2026, 1, 5), date(2026, 2, 1))] == ["2026-01"]
+    assert [m.label for m in job.months(date(2026, 1, 5), date(2026, 2, 1))] == ["2026-01"]
 
 
 def test_normalise_day_ahead() -> None:
@@ -93,14 +93,14 @@ def test_normalise_empty() -> None:
 
 def test_validate_rejects_duplicates() -> None:
     df = prices.normalise(DAP + DAP[:1], "DayAheadPrices")
-    month = next(prices.months(date(2025, 10, 1), date(2025, 10, 2)))
+    month = next(job.months(date(2025, 10, 1), date(2025, 10, 2)))
     with pytest.raises(ValueError, match="duplicate"):
         prices.validate(df, month)
 
 
 def test_validate_rejects_rows_outside_month() -> None:
     df = prices.normalise(DAP, "DayAheadPrices")
-    month = next(prices.months(date(2025, 11, 1), date(2025, 11, 2)))
+    month = next(job.months(date(2025, 11, 1), date(2025, 11, 2)))
     with pytest.raises(ValueError, match="outside the month"):
         prices.validate(df, month)
 
@@ -172,7 +172,7 @@ def test_run_writes_raw_and_curated(tmp_path: Path) -> None:
         return httpx.Response(200, json={"records": recs})
 
     respx.get(url__startswith=eds.BASE_URL).mock(side_effect=handler)
-    files = prices.run(date(2025, 9, 1), date(2025, 10, 2), tmp_path)
+    files = job.run(prices.run_batch, date(2025, 9, 1), date(2025, 10, 2), tmp_path)
 
     assert {f.relative_to(tmp_path).as_posix() for f in files} == {
         "raw/prices/Elspotprices/2025-09.json.gz",
@@ -197,4 +197,24 @@ def test_run_skips_empty_future_month(tmp_path: Path) -> None:
     respx.get(url__startswith=eds.BASE_URL).mock(
         return_value=httpx.Response(200, json={"records": []})
     )
-    assert prices.run(date(2030, 1, 1), date(2030, 1, 2), tmp_path) == []
+    assert job.run(prices.run_batch, date(2030, 1, 1), date(2030, 1, 2), tmp_path) == []
+
+
+@respx.mock
+def test_batch_makes_one_request_per_dataset(tmp_path: Path) -> None:
+    route = respx.get(f"{eds.BASE_URL}/DayAheadPrices").mock(
+        return_value=httpx.Response(200, json={"records": DAP})
+    )
+    # Six months in one batch: a single request, split locally.
+    files = job.run(prices.run_batch, date(2025, 10, 1), date(2026, 4, 1), tmp_path, batch=6)
+    assert route.call_count == 1
+    assert route.calls.last.request.url.params["end"] == "2026-04-01T00:00"
+    assert [f.relative_to(tmp_path).as_posix() for f in files if f.suffix == ".parquet"] == [
+        "curated/prices/month=2025-10/prices.parquet"
+    ]
+
+
+def test_by_month_groups_on_utc_label() -> None:
+    grouped = job.by_month(DAP, "TimeUTC")
+    assert list(grouped) == ["2025-10"]
+    assert len(grouped["2025-10"]) == 2

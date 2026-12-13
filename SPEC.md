@@ -99,7 +99,8 @@ elvejr/
 - [ ] Set up the GitHub repo `elvejr` (public), the Hugging Face dataset repos `elvejr` (public) and `elvejr-prices` (private), and the Vercel project `elvejr`; store the HF token as an Actions secret
 - [ ] Ingest jobs for prices, CO₂, production, tariffs and weather, with retries, on scheduled workflows
   - [x] Prices: `ingest/prices.py` with tests, tried against the live API, and the `ingest-prices` workflow. It runs for real once the private HF repo and token exist
-  - [ ] CO₂
+  - [x] CO₂: `ingest/co2.py` (measured and Energinet's forecast, DK1 and DK2) with tests and the hourly `ingest-co2` workflow, to the public dataset
+  - [x] Shared month-by-month runner (`ingest/job.py`). It fetches 6 months per request, because Energinet's rate limit on GitHub runners can mean a 5-minute wait per request, and commits each batch, so a failed backfill keeps what it already fetched
   - [ ] Production and wind/solar forecasts
   - [ ] Tariffs
   - [ ] Weather (DMI observations, Open-Meteo forecasts)

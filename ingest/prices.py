@@ -4,9 +4,8 @@ Prices live in two datasets: `Elspotprices` (hourly) and `DayAheadPrices`
 (15-minute). The switch happened at Danish midnight on 1 October 2025, which is
 22:00 UTC on 30 September, so September 2025 needs both datasets.
 
-The job works month by month and rewrites whole months, which makes every run
-idempotent: a daily run re-fetches the current month, and a backfill is the
-same code over a longer range. Output layout (same as the dataset repo):
+Like every job it rewrites whole months (see ingest/job.py). Output layout,
+the same as in the dataset repo:
 
     raw/prices/<dataset>/<YYYY-MM>.json.gz         records as returned by the API
     curated/prices/month=<YYYY-MM>/prices.parquet  one row per (ts_utc, price_area)
@@ -20,18 +19,15 @@ dataset repo named in HF_PRICES_REPO.
 
 from __future__ import annotations
 
-import argparse
 import logging
-import tempfile
-from collections.abc import Iterator
-from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import polars as pl
 
-from ingest import eds, storage
+from ingest import eds, job, storage
+from ingest.job import Month
 
 log = logging.getLogger("ingest.prices")
 
@@ -54,32 +50,16 @@ SCHEMA = pl.Schema(
 )
 
 
-@dataclass(frozen=True)
-class Month:
-    start: datetime
-    end: datetime
-
-    @property
-    def label(self) -> str:
-        return self.start.strftime("%Y-%m")
-
-    def segments(self) -> list[tuple[str, datetime, datetime]]:
-        """(dataset, start, end) pieces that together cover the month."""
-        if self.end <= CUTOVER:
-            return [("Elspotprices", self.start, self.end)]
-        if self.start >= CUTOVER:
-            return [("DayAheadPrices", self.start, self.end)]
-        return [("Elspotprices", self.start, CUTOVER), ("DayAheadPrices", CUTOVER, self.end)]
+TS_KEY = {"Elspotprices": "HourUTC", "DayAheadPrices": "TimeUTC"}
 
 
-def months(start: date, end: date) -> Iterator[Month]:
-    """Calendar months (UTC) overlapping [start, end)."""
-    cur = datetime(start.year, start.month, 1, tzinfo=UTC)
-    stop = datetime(end.year, end.month, end.day, tzinfo=UTC)
-    while cur < stop:
-        nxt = datetime(cur.year + cur.month // 12, cur.month % 12 + 1, 1, tzinfo=UTC)
-        yield Month(cur, nxt)
-        cur = nxt
+def segments(start: datetime, end: datetime) -> list[tuple[str, datetime, datetime]]:
+    """(dataset, start, end) pieces that together cover [start, end)."""
+    if end <= CUTOVER:
+        return [("Elspotprices", start, end)]
+    if start >= CUTOVER:
+        return [("DayAheadPrices", start, end)]
+    return [("Elspotprices", start, CUTOVER), ("DayAheadPrices", CUTOVER, end)]
 
 
 def normalise(records: list[eds.Record], dataset: str) -> pl.DataFrame:
@@ -137,13 +117,20 @@ def validate(df: pl.DataFrame, month: Month) -> None:
         raise ValueError(f"{month.label}: {bad.height} prices outside sanity bounds")
 
 
-def run(start: date, end: date, out: Path, client: httpx.Client | None = None) -> list[Path]:
+def run_batch(group: list[Month], out: Path, client: httpx.Client | None = None) -> list[Path]:
+    fetched: dict[str, dict[str, list[eds.Record]]] = {}
+    for dataset, seg_start, seg_end in segments(group[0].start, group[-1].end):
+        records = eds.fetch(dataset, seg_start, seg_end, client=client)
+        log.info(
+            "%s to %s: %d records from %s", seg_start.date(), seg_end.date(), len(records), dataset
+        )
+        fetched[dataset] = job.by_month(records, TS_KEY[dataset])
+
     written: list[Path] = []
-    for month in months(start, end):
+    for month in group:
         frames: list[pl.DataFrame] = []
-        for dataset, seg_start, seg_end in month.segments():
-            records = eds.fetch(dataset, seg_start, seg_end, client=client)
-            log.info("%s: %d records from %s", month.label, len(records), dataset)
+        for dataset, per_month in fetched.items():
+            records = per_month.get(month.label, [])
             if not records:
                 continue  # nothing published yet
             raw = out / "raw" / "prices" / dataset / f"{month.label}.json.gz"
@@ -157,50 +144,9 @@ def run(start: date, end: date, out: Path, client: httpx.Client | None = None) -
         curated = out / "curated" / "prices" / f"month={month.label}" / "prices.parquet"
         storage.write_parquet(curated, df)
         written.append(curated)
+        log.info("%s: %d rows", month.label, df.height)
     return written
 
 
-def _parse_args() -> argparse.Namespace:
-    today = datetime.now(UTC).date()
-    p = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    # Default: the month of two days ago through tomorrow, so the first days of
-    # a month still refresh the previous one and tomorrow's prices are included.
-    p.add_argument("--start", type=date.fromisoformat, default=today - timedelta(days=2))
-    p.add_argument(
-        "--end", type=date.fromisoformat, default=today + timedelta(days=2), help="exclusive"
-    )
-    p.add_argument(
-        "--out",
-        type=Path,
-        default=Path("data/staging"),
-        help="local output folder when not uploading",
-    )
-    p.add_argument(
-        "--upload",
-        action="store_true",
-        help="push to the dataset repo in HF_PRICES_REPO using HF_TOKEN",
-    )
-    return p.parse_args()
-
-
-def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    args = _parse_args()
-    if args.start >= args.end:
-        raise SystemExit("--start must be before --end")
-    if not args.upload:
-        files = run(args.start, args.end, args.out)
-        log.info("wrote %d files under %s", len(files), args.out)
-        return
-    repo, token = storage.required_env("HF_PRICES_REPO"), storage.required_env("HF_TOKEN")
-    with tempfile.TemporaryDirectory() as tmp:
-        files = run(args.start, args.end, Path(tmp))
-        storage.upload(
-            Path(tmp), repo, token, f"prices {args.start} to {args.end} ({len(files)} files)"
-        )
-
-
 if __name__ == "__main__":
-    main()
+    job.main("prices", __doc__, "HF_PRICES_REPO", run_batch)

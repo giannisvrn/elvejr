@@ -1,0 +1,44 @@
+name: ingest-co2
+
+on:
+  schedule:
+    # Measured CO2 updates every 5 minutes and Energinet's forecast every 15;
+    # the app refreshes hourly, so hourly is enough.
+    - cron: "10 * * * *"
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "First day, YYYY-MM-DD (blank = two days ago)"
+        required: false
+      end:
+        description: "Day after the last, YYYY-MM-DD (blank = in two days)"
+        required: false
+
+concurrency:
+  group: ingest-co2
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  co2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: Fetch CO2 intensity and push to the public dataset
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_PUBLIC_REPO: ${{ vars.HF_PUBLIC_REPO }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+        run: |
+          args=(--upload)
+          [ -n "$START" ] && args+=(--start "$START")
+          [ -n "$END" ] && args+=(--end "$END")
+          uv run python -m ingest.co2 "${args[@]}"
