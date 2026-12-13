@@ -1,0 +1,31 @@
+name: ingest-tariffs
+
+on:
+  schedule:
+    # Tariffs change a few times a year and are announced weeks ahead, so
+    # once a day is plenty.
+    - cron: "15 6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ingest-tariffs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tariffs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: Fetch household tariffs and push to the public dataset
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_PUBLIC_REPO: ${{ vars.HF_PUBLIC_REPO }}
+        run: uv run python -m ingest.tariffs --upload

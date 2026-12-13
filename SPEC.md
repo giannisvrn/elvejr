@@ -103,10 +103,12 @@ elvejr/
   - [x] CO₂ glitches: values outside 0 to 1500 g/kWh are dropped and logged, and the job fails only if they're over 1% of a month (see `docs/sources.md`)
   - [x] Shared month-by-month runner (`ingest/job.py`). It fetches 6 months per request, because Energinet's rate limit on GitHub runners can mean a 5-minute wait per request, and commits each batch, so a failed backfill keeps what it already fetched
   - [ ] Production and wind/solar forecasts
-  - [ ] Tariffs
+  - [x] Tariffs: `ingest/tariffs.py` (Radius C-customer grid tariff by hour, Energinet transmission and system tariffs, and elafgift, all from `DatahubPricelist`, back to 2020) with tests and the daily `ingest-tariffs` workflow, to the public dataset. Elafgift is in the data, so the hand-kept table only needs VAT
   - [ ] Weather (DMI observations, Open-Meteo forecasts)
+- [x] Logo and favicon: four bars, three olive ones hanging from the top and a short pink one sitting low for the cleanest hour (`brand/`, with the browser-tab, Apple and app icons in `app/`). The e-wave concept is kept in `brand/archive/`. App palette changed to cream `#F0E5DB`, olive `#474329` and pink `#FC75B4`
 - [ ] Email Energinet to ask what licence covers Day-Ahead and Elspot prices
 - [ ] Backfill at least two years of history
+  - [x] Prices and CO₂ from January 2024, done 13 December 2026
 - [ ] CI: ruff, mypy, pytest, `dbt parse`. The Python part is in `ci.yml`; `dbt parse` comes with the dbt project
 
 ### Week 2: models
@@ -119,7 +121,7 @@ elvejr/
 - [ ] JSON exports for the app, plus the daily `status.json`
 - [ ] Next.js app: Today, Forecast, Explain, Pipeline
   - [x] First pass for the Vercel preview: app shell, Today with live CO₂ and the cleanest hours (reads Energinet directly, hourly, until the JSON exports exist), Pipeline with live GitHub Actions status, Forecast and Explain marked as not built yet
-  - [ ] Vercel project `elvejr` with root directory `app`
+  - [x] Vercel project `elvejr` with root directory `app`, live at https://elvejr.vercel.app
 - [ ] Freshness check workflow that opens an issue when a source is stale
 - [ ] README with architecture, backtest results and known limits (humanizer)
 - [ ] CV bullets with real numbers
