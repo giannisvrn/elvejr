@@ -1,0 +1,64 @@
+name: build
+
+on:
+  schedule:
+    # Hourly, after the ingest jobs (CO2 :10, production :20, weather :40).
+    - cron: "50 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+permissions:
+  contents: write # for the daily status.json commit
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_PUBLIC_REPO: ${{ vars.HF_PUBLIC_REPO }}
+      ELVEJR_PUBLIC_LAKE: hf://datasets/${{ vars.HF_PUBLIC_REPO }}
+      ELVEJR_PRICES_LAKE: hf://datasets/${{ vars.HF_PRICES_REPO }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+
+      - name: Build and test the dbt models
+        working-directory: dbt
+        run: |
+          uv run dbt build --profiles-dir .
+          cp target/run_results.json target/build_results.json
+
+      - name: Check source freshness
+        # A stale source is reported in status.json; it doesn't stop the export.
+        working-directory: dbt
+        continue-on-error: true
+        run: uv run dbt source freshness --profiles-dir .
+
+      - name: Export JSON for the app to the public dataset
+        run: uv run python -m ingest.export --upload
+
+      - name: Commit status.json once a day
+        # GitHub switches off scheduled workflows in a repo with no commits for
+        # 60 days; this daily commit keeps them running and feeds the Pipeline page.
+        run: |
+          # The checkout is shallow, so read the time from the committed file.
+          last=$(jq -r '.generated_at // empty' status/status.json 2>/dev/null || true)
+          if [ -n "$last" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 72000 ] \
+             && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            echo "status.json was committed less than 20 hours ago"; exit 0
+          fi
+          mkdir -p status
+          cp data/exports/status.json status/status.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status/status.json
+          git commit -m "Update status.json"
+          git pull --rebase
+          git push

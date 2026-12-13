@@ -1,5 +1,6 @@
 -- CO2 intensity per hour and area. Uses the measured value when at least 12
--- of the hour's 5-minute readings exist, and Energinet's forecast otherwise.
+-- of the hour's 5-minute readings exist (or there is no forecast), and
+-- Energinet's forecast otherwise.
 with hourly as (
     select
         date_trunc('hour', ts_utc) as ts_utc,
@@ -14,8 +15,11 @@ with hourly as (
 select
     ts_utc,
     price_area,
-    case when n_actual >= 12 then actual_g_kwh else forecast_g_kwh end as co2_g_kwh,
-    case when n_actual >= 12 then 'actual' else 'forecast' end as kind,
+    case
+        when n_actual >= 12 or forecast_g_kwh is null then actual_g_kwh else forecast_g_kwh
+    end as co2_g_kwh,
+    case when n_actual >= 12 or forecast_g_kwh is null then 'actual' else 'forecast' end as kind,
+    n_actual,
     actual_g_kwh,
     forecast_g_kwh
 from hourly

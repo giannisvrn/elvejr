@@ -1,16 +1,25 @@
 import Co2Today from "@/components/Co2Today";
 import { getCo2TodayTomorrow, type Co2Day } from "@/lib/energinet";
+import { getCo2FromExport } from "@/lib/exports";
 import { dkHourKey } from "@/lib/time";
 
-// Rebuilt at most once an hour; between rebuilds everyone gets the cached page.
-export const revalidate = 3600;
+// Rebuilt at most every 15 minutes; between rebuilds everyone gets the cached page.
+export const revalidate = 900;
 
 export default async function TodayPage() {
   let data: Co2Day | null = null;
   try {
-    data = await getCo2TodayTomorrow();
+    // The pipeline's own hourly export first; Energinet directly if it's missing or stale.
+    data = await getCo2FromExport();
   } catch (err) {
-    console.error("CO2 fetch failed", err);
+    console.error("CO2 export failed", err);
+  }
+  if (!data) {
+    try {
+      data = await getCo2TodayTomorrow();
+    } catch (err) {
+      console.error("CO2 fetch failed", err);
+    }
   }
 
   return (

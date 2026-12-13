@@ -10,6 +10,8 @@ const SCHEDULES: Record<string, string> = {
   "ingest-tariffs": "daily",
   "ingest-production": "hourly",
   "ingest-weather": "every 3 hours",
+  build: "hourly: dbt models, tests, JSON exports",
+  squash: "weekly",
   ci: "on every push",
 };
 

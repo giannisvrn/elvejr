@@ -120,9 +120,9 @@ elvejr/
 - [ ] Scheduled forecast job writing to the dataset repo
 
 ### Week 3: app and write-up
-- [ ] Scheduled dbt build (daily and after the price release), with `dbt source freshness`
-- [ ] JSON exports for the app, plus the daily `status.json`
-- [ ] Squash the Hugging Face dataset history weekly: hourly jobs rewrite this month's files, and every old version is kept
+- [x] Scheduled dbt build, hourly at :50 after the ingest jobs, with `dbt source freshness` (`build.yml`)
+- [x] JSON exports for the app (`exports/co2_dk2.json`, `exports/status.json` in the public dataset; only public marts are exported, prices stay private), plus `status/status.json` committed daily. Today reads the export and falls back to Energinet if it's missing or over 3 hours old
+- [x] Squash the Hugging Face dataset history weekly (`squash.yml`, Sundays; skips repos under 50 commits): hourly jobs rewrite this month's files, and every old version is kept
 - [ ] Next.js app: Today, Forecast, Explain, Pipeline
   - [x] First pass for the Vercel preview: app shell, Today with live CO₂ and the cleanest hours (reads Energinet directly, hourly, until the JSON exports exist), Pipeline with live GitHub Actions status, Forecast and Explain marked as not built yet
   - [x] Vercel project `elvejr` with root directory `app`, live at https://elvejr.vercel.app
