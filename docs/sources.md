@@ -14,6 +14,7 @@ Base URL: `https://api.energidataservice.dk/dataset/<name>`. No key needed.
 | `CO2EmisProg` | Energinet's CO₂ forecast | 5 min | | CC BY 4.0 |
 | `ProductionConsumptionSettlement` | Production by type, exchange, consumption | 1 hour | About 10 days behind | CC BY 4.0 |
 | `Forecasts_Hour` | Wind and solar forecasts (day-ahead, intraday) | 1 hour | | CC BY 4.0 |
+| `ElectricityProdex5MinRealtime` | Live production by type and flow on each interconnector, MW | 5 min | From 2015 | CC BY 4.0 |
 | `DatahubPricelist` | Grid tariffs: Radius (`Radius Elnet A/S`, `DT_*` codes) and Energinet (GLN `5790000432752`: `40000` transmission, `41000` system tariff) | Price1–Price24 by hour of day | | CC BY 4.0 |
 
 Notes:
@@ -22,8 +23,9 @@ Notes:
 - The price history is in two datasets that use different column names (`HourUTC`/`SpotPriceDKK` and `TimeUTC`/`DayAheadPriceDKK`). The staging model has to join them.
 - Energinet's DKK price is converted from EUR using Danmarks Nationalbank's rate, so it can differ a little from Danish prices shown elsewhere.
 - Rate limit: there's no published number, but the API sends back a 429 after a few quick calls and asks you to wait 20 to 170 seconds. Ingest jobs have to back off when they get one, and should fetch whole months, not many small pages.
-- The household tariffs for Copenhagen are Radius's C-customer tariff codes. The exact code still needs picking (`DT_C_01` is the likely one).
+- The household tariffs for Copenhagen are Radius's C-customer tariff codes. The tariff job uses `DT_C_01` (hourly) and `DT_C_03` (flat standby charge, ended 2026-01-01).
 - Credit line: "Source: Energinet (www.energidataservice.dk)".
+- The production job (`ingest/production.py`) stores three datasets: `ElectricityProdex5MinRealtime` as `production_realtime`, `ProductionConsumptionSettlement` as `production_settlement` and `Forecasts_Hour` as `wind_solar_forecast`. Columns keep Energinet's names. Settlement data runs about 10 days behind, so the hourly run looks back 14 days. `Forecasts_Hour` keeps one row per hour and type (`Offshore Wind`, `Onshore Wind`, `Solar`), with the day-ahead, intraday, 5-hour, 1-hour and latest forecasts side by side. That's enough to backtest Energinet's own wind forecast against what was produced.
 - Known glitch: `CO2Emis` reports negative values (about -150 to -320 g/kWh) for DK1 from 01:00 to 01:55 UTC on 29 March 2026, the hour Denmark moved to summer time. The CO₂ job drops values outside 0 to 1500 g/kWh from the curated table and logs them, and fails only if they're more than 1% of a month. The raw files keep the original values.
 
 ### Licence problem with prices

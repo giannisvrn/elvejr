@@ -107,7 +107,11 @@ def normalise(records: list[eds.Record]) -> pl.DataFrame:
             )
     if not rows:
         return pl.DataFrame(schema=SCHEMA)
-    df = pl.DataFrame(rows).with_columns(
+    # valid_to is null for open-ended periods; give both columns a type up front
+    # so a batch where every period is open still parses.
+    df = pl.DataFrame(
+        rows, schema_overrides={"valid_from": pl.String, "valid_to": pl.String}
+    ).with_columns(
         pl.col("valid_from").str.to_datetime("%Y-%m-%dT%H:%M:%S"),
         pl.col("valid_to").str.to_datetime("%Y-%m-%dT%H:%M:%S"),
     )

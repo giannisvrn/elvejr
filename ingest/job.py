@@ -81,7 +81,7 @@ def run(
     return written
 
 
-def main(name: str, doc: str | None, repo_env: str, job: BatchJob) -> None:
+def main(name: str, doc: str | None, repo_env: str, job: BatchJob, lookback_days: int = 2) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     today = datetime.now(UTC).date()
@@ -91,7 +91,9 @@ def main(name: str, doc: str | None, repo_env: str, job: BatchJob) -> None:
     # Default: the month of two days ago through the day after tomorrow, so the
     # first days of a month still refresh the previous one, and anything
     # published for tomorrow is included.
-    p.add_argument("--start", type=date.fromisoformat, default=today - timedelta(days=2))
+    p.add_argument(
+        "--start", type=date.fromisoformat, default=today - timedelta(days=lookback_days)
+    )
     p.add_argument(
         "--end", type=date.fromisoformat, default=today + timedelta(days=2), help="exclusive"
     )

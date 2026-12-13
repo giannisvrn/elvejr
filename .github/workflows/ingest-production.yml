@@ -1,0 +1,45 @@
+name: ingest-production
+
+on:
+  schedule:
+    # Live production and wind/solar forecasts update every 5 minutes; settled
+    # hourly data arrives about 10 days late. Hourly matches the app; each run
+    # looks back 14 days so late settlement data is picked up.
+    - cron: "20 * * * *"
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "First day, YYYY-MM-DD (blank = 14 days ago)"
+        required: false
+      end:
+        description: "Day after the last, YYYY-MM-DD (blank = in two days)"
+        required: false
+
+concurrency:
+  group: ingest-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: Fetch production, exchange and wind/solar forecasts and push to the public dataset
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_PUBLIC_REPO: ${{ vars.HF_PUBLIC_REPO }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+        run: |
+          args=(--upload)
+          [ -n "$START" ] && args+=(--start "$START")
+          [ -n "$END" ] && args+=(--end "$END")
+          uv run python -m ingest.production "${args[@]}"

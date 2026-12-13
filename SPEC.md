@@ -102,7 +102,8 @@ elvejr/
   - [x] CO₂: `ingest/co2.py` (measured and Energinet's forecast, DK1 and DK2) with tests and the hourly `ingest-co2` workflow, to the public dataset
   - [x] CO₂ glitches: values outside 0 to 1500 g/kWh are dropped and logged, and the job fails only if they're over 1% of a month (see `docs/sources.md`)
   - [x] Shared month-by-month runner (`ingest/job.py`). It fetches 6 months per request, because Energinet's rate limit on GitHub runners can mean a 5-minute wait per request, and commits each batch, so a failed backfill keeps what it already fetched
-  - [ ] Production and wind/solar forecasts
+  - [x] Production and wind/solar forecasts: live 5-minute production and exchange, hourly settlement, Energinet's wind and solar forecasts (`ingest/production.py`, hourly, 14-day lookback)
+  - [ ] Backfill production from January 2024
   - [x] Tariffs: `ingest/tariffs.py` (Radius C-customer grid tariff by hour, Energinet transmission and system tariffs, and elafgift, all from `DatahubPricelist`, back to 2020) with tests and the daily `ingest-tariffs` workflow, to the public dataset. Elafgift is in the data, so the hand-kept table only needs VAT
   - [ ] Weather (DMI observations, Open-Meteo forecasts)
 - [x] Logo and favicon: four bars, three olive ones hanging from the top and a short pink one sitting low for the cleanest hour (`brand/`, with the browser-tab, Apple and app icons in `app/`). The e-wave concept is kept in `brand/archive/`. App palette changed to cream `#F0E5DB`, olive `#474329` and pink `#FC75B4`
