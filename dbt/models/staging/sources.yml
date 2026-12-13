@@ -1,0 +1,56 @@
+version: 2
+
+# Curated Parquet written by the ingest jobs. The two lakes default to the
+# Hugging Face dataset repos; set ELVEJR_PUBLIC_LAKE or ELVEJR_PRICES_LAKE to a
+# local folder with the same layout to build without network or token.
+sources:
+  - name: public
+    description: Public dataset (CC BY 4.0). Energinet and DMI data, Open-Meteo forecasts.
+    meta:
+      external_location: >-
+        read_parquet('{{ env_var('ELVEJR_PUBLIC_LAKE', 'hf://datasets/giannisvrn/elvejr') }}/curated/{name}/**/*.parquet',
+        union_by_name = true)
+    tables:
+      - name: co2
+        loaded_at_field: ts_utc
+        freshness:
+          warn_after: {count: 3, period: hour}
+          error_after: {count: 12, period: hour}
+      - name: tariffs
+      - name: production_realtime
+        loaded_at_field: ts_utc
+        freshness:
+          warn_after: {count: 3, period: hour}
+          error_after: {count: 12, period: hour}
+      - name: production_settlement
+        loaded_at_field: ts_utc
+        freshness:
+          warn_after: {count: 14, period: day}
+          error_after: {count: 21, period: day}
+      - name: wind_solar_forecast
+        loaded_at_field: ts_utc
+        freshness:
+          # Holds tomorrow's hours, so its newest row is in the future.
+          error_after: {count: 6, period: hour}
+      - name: weather_forecast
+        loaded_at_field: ts_utc
+        freshness:
+          error_after: {count: 6, period: hour}
+      - name: weather_obs
+        loaded_at_field: ts_utc
+        freshness:
+          warn_after: {count: 6, period: hour}
+          error_after: {count: 24, period: hour}
+
+  - name: private
+    description: Private dataset. Spot prices, kept private until Energinet confirms the licence.
+    meta:
+      external_location: >-
+        read_parquet('{{ env_var('ELVEJR_PRICES_LAKE', 'hf://datasets/giannisvrn/elvejr-prices') }}/curated/{name}/**/*.parquet',
+        union_by_name = true)
+    tables:
+      - name: prices
+        loaded_at_field: ts_utc
+        freshness:
+          # Tomorrow's prices arrive around 13:00, so the newest hour is a day ahead.
+          error_after: {count: 6, period: hour}

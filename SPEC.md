@@ -96,31 +96,33 @@ elvejr/
 ### Week 1: data and foundation
 - [ ] Check every source: current datasets, licence (including redistribution), update times, rate limits. Endpoints and licences checked, see `docs/sources.md`. Still open: the price licence (below)
 - [x] Local repo skeleton: git, folders, `.gitignore`, `pyproject.toml`
-- [ ] Set up the GitHub repo `elvejr` (public), the Hugging Face dataset repos `elvejr` (public) and `elvejr-prices` (private), and the Vercel project `elvejr`; store the HF token as an Actions secret
-- [ ] Ingest jobs for prices, CO₂, production, tariffs and weather, with retries, on scheduled workflows
+- [x] Set up the GitHub repo `elvejr` (public), the Hugging Face dataset repos `elvejr` (public) and `elvejr-prices` (private), and the Vercel project `elvejr`; store the HF token as an Actions secret
+- [x] Ingest jobs for prices, CO₂, production, tariffs and weather, with retries, on scheduled workflows
   - [x] Prices: `ingest/prices.py` with tests, tried against the live API, and the `ingest-prices` workflow. It runs for real once the private HF repo and token exist
   - [x] CO₂: `ingest/co2.py` (measured and Energinet's forecast, DK1 and DK2) with tests and the hourly `ingest-co2` workflow, to the public dataset
   - [x] CO₂ glitches: values outside 0 to 1500 g/kWh are dropped and logged, and the job fails only if they're over 1% of a month (see `docs/sources.md`)
   - [x] Shared month-by-month runner (`ingest/job.py`). It fetches 6 months per request, because Energinet's rate limit on GitHub runners can mean a 5-minute wait per request, and commits each batch, so a failed backfill keeps what it already fetched
   - [x] Production and wind/solar forecasts: live 5-minute production and exchange, hourly settlement, Energinet's wind and solar forecasts (`ingest/production.py`, hourly, 14-day lookback)
-  - [ ] Backfill production from January 2024
+  - [x] Backfill production from January 2024
   - [x] Tariffs: `ingest/tariffs.py` (Radius C-customer grid tariff by hour, Energinet transmission and system tariffs, and elafgift, all from `DatahubPricelist`, back to 2020) with tests and the daily `ingest-tariffs` workflow, to the public dataset. Elafgift is in the data, so the hand-kept table only needs VAT
   - [x] Weather: Open-Meteo forecasts at four points with leads of 0 to 7 days, DMI observations at Copenhagen Airport (`ingest/weather.py`, every 3 hours)
-  - [ ] Backfill weather from March 2024 (Open-Meteo's lead-time archive starts 2024-03-12)
+  - [x] Backfill weather from March 2024 (Open-Meteo's lead-time archive starts 2024-03-12)
 - [x] Logo and favicon: four bars, three olive ones hanging from the top and a short pink one sitting low for the cleanest hour (`brand/`, with the browser-tab, Apple and app icons in `app/`). The e-wave concept is kept in `brand/archive/`. App palette changed to cream `#F0E5DB`, olive `#474329` and pink `#FC75B4`
 - [ ] Email Energinet to ask what licence covers Day-Ahead and Elspot prices
-- [ ] Backfill at least two years of history
+- [x] Backfill at least two years of history (prices, CO₂ and production from January 2024, weather from March 2024)
   - [x] Prices and CO₂ from January 2024, done 13 December 2026
-- [ ] CI: ruff, mypy, pytest, `dbt parse`. The Python part is in `ci.yml`; `dbt parse` comes with the dbt project
+- [x] CI: ruff, mypy, pytest, `dbt parse` (`ci.yml`)
 
 ### Week 2: models
-- [ ] dbt with DuckDB: staging and marts for hourly prices, full household price, production mix, weather
-- [ ] Data tests and freshness checks
+- [x] dbt with DuckDB: staging and marts for hourly prices, full household price, production mix, weather (`dbt/`). Reads the Hugging Face files over `hf://`; `ELVEJR_PUBLIC_LAKE` and `ELVEJR_PRICES_LAKE` point it at local folders instead
+- [x] Data tests and freshness checks: keys unique, bounds, four charges per household hour, energy balance on settled hours, source freshness in `sources.yml`
 - [ ] Baselines and the LightGBM forecast, rolling-origin backtest, MLflow runs
 - [ ] Scheduled forecast job writing to the dataset repo
 
 ### Week 3: app and write-up
+- [ ] Scheduled dbt build (daily and after the price release), with `dbt source freshness`
 - [ ] JSON exports for the app, plus the daily `status.json`
+- [ ] Squash the Hugging Face dataset history weekly: hourly jobs rewrite this month's files, and every old version is kept
 - [ ] Next.js app: Today, Forecast, Explain, Pipeline
   - [x] First pass for the Vercel preview: app shell, Today with live CO₂ and the cleanest hours (reads Energinet directly, hourly, until the JSON exports exist), Pipeline with live GitHub Actions status, Forecast and Explain marked as not built yet
   - [x] Vercel project `elvejr` with root directory `app`, live at https://elvejr.vercel.app

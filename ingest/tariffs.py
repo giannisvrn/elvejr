@@ -5,7 +5,9 @@ grid company's charges with the period each applies to. A household in the
 Radius grid area (DK2, Copenhagen) pays, per kWh and before VAT:
 
     Radius Elnet      DT_C_01   grid tariff, by hour of day (peak 17-21)
-    Radius Elnet      DT_C_03   standby tariff, flat (ended 2026-01-01)
+    Radius Elnet      DT_C_03   rådighedstarif, flat, only for customers with their
+                                own production (ended 2026-01-01; not in the
+                                household price)
     Energinet         40000     transmission tariff, flat
     Energinet         41000     system tariff, flat
     Energinet         EA-001    electricity tax (elafgift), flat

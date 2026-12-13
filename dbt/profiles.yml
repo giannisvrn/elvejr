@@ -1,0 +1,16 @@
+# No secrets here: the Hugging Face token comes from HF_TOKEN. Without one,
+# only the public dataset can be read; point ELVEJR_PRICES_LAKE at a local
+# folder (for example ../data/staging, filled by `python -m ingest.prices`).
+elvejr:
+  target: prod
+  outputs:
+    prod:
+      type: duckdb
+      path: "{{ env_var('ELVEJR_DUCKDB', '../data/elvejr.duckdb') }}"
+      threads: 4
+      extensions: [httpfs, icu]
+      settings:
+        TimeZone: UTC
+      secrets:
+        - type: huggingface
+          token: "{{ env_var('HF_TOKEN', '') }}"

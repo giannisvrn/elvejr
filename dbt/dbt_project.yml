@@ -1,0 +1,19 @@
+name: elvejr
+version: "1.0.0"
+config-version: 2
+profile: elvejr
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: target
+clean-targets: [target, dbt_packages]
+
+models:
+  elvejr:
+    # Staging reads the Hugging Face files once and keeps a local copy, so the
+    # marts don't download them again.
+    staging:
+      +materialized: table
+    marts:
+      +materialized: table

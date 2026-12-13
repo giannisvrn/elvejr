@@ -1,0 +1,92 @@
+version: 2
+
+models:
+  - name: fct_prices_hourly
+    description: Spot price per hour and price area. Private data; not shown publicly yet.
+    data_tests:
+      - unique_combination: {arguments: {columns: [ts_utc, price_area]}}
+    columns:
+      - name: ts_utc
+        data_tests: [not_null]
+      - name: price_eur_mwh
+        data_tests:
+          - not_null
+          - between: {arguments: {min: -1000, max: 10000}}
+      - name: n_intervals
+        description: 1 for hourly prices, 4 for quarter-hourly. Fewer means missing quarters.
+        data_tests:
+          - accepted_values: {arguments: {values: [1, 4]}, config: {severity: warn}}
+
+  - name: fct_household_price_hourly
+    description: >-
+      Per-kWh price for a Copenhagen household (Radius, DK2), kroner, by hour.
+      Excludes the supplier's markup and subscription.
+    columns:
+      - name: ts_utc
+        data_tests: [unique, not_null]
+      - name: n_charges
+        description: Tariff rows matched to the hour. Exactly 4, or a period is missing or overlaps.
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: [4]}}
+      - name: grid_tariff_dkk_kwh
+        data_tests: [not_null]
+      - name: energinet_tariff_dkk_kwh
+        data_tests: [not_null]
+      - name: electricity_tax_dkk_kwh
+        data_tests: [not_null]
+      - name: total_dkk_kwh
+        data_tests:
+          - not_null
+          - between: {arguments: {min: -5, max: 20}}
+
+  - name: fct_co2_hourly
+    description: CO2 intensity per hour and area, g/kWh; measured when available, else Energinet's forecast.
+    data_tests:
+      - unique_combination: {arguments: {columns: [ts_utc, price_area]}}
+    columns:
+      - name: co2_g_kwh
+        data_tests:
+          - not_null
+          - between: {arguments: {min: 0, max: 1500}}
+      - name: kind
+        data_tests:
+          - accepted_values: {arguments: {values: [actual, forecast]}}
+
+  - name: fct_production_hourly
+    description: Production by type, net imports and consumption per hour and area, MWh.
+    data_tests:
+      - unique_combination: {arguments: {columns: [ts_utc, price_area]}}
+    columns:
+      - name: source
+        data_tests:
+          - accepted_values: {arguments: {values: [settlement, realtime]}}
+      - name: wind_mwh
+        data_tests:
+          - not_null
+          - between: {arguments: {min: 0, max: 10000}}
+
+  - name: fct_weather_hourly
+    description: Latest Open-Meteo forecast per hour and point.
+    data_tests:
+      - unique_combination: {arguments: {columns: [ts_utc, point]}}
+    columns:
+      - name: point
+        data_tests:
+          - accepted_values:
+              arguments: {values: [copenhagen, west_jutland, horns_rev, kriegers_flak]}
+      - name: temperature_c
+        data_tests:
+          - between: {arguments: {min: -40, max: 45}}
+      - name: wind_speed_100m_ms
+        data_tests:
+          - between: {arguments: {min: 0, max: 80}}
+
+  - name: fct_weather_obs_hourly
+    description: Observed weather per hour at Copenhagen Airport (DMI 06180).
+    data_tests:
+      - unique_combination: {arguments: {columns: [ts_utc, station]}}
+    columns:
+      - name: temperature_c
+        data_tests:
+          - between: {arguments: {min: -40, max: 45}}
